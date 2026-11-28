@@ -49,6 +49,7 @@ import type {
 import { ConfirmDelete } from "./confirm-delete";
 import { ConfirmWithChanges, EditMovement, RecurringButton } from "./money-add";
 import { Debts } from "./money-debts";
+import { Wishes } from "./money-wishes";
 import { ClipIcon } from "./money-receipts";
 import { Segmented } from "./segmented";
 import { shortDate } from "./upkeeps";
@@ -131,6 +132,7 @@ export function MoneyMonth({ view, today, tab: initialTab }: { view: MoneyMonthV
             <Recurrings month={view.month} occurrences={view.occurrences} recurrings={view.recurrings} today={today} />
           )}
           {tab === "debts" && <Debts debts={view.debts} today={today} />}
+          {tab === "wishes" && <Wishes wishes={view.wishes} accounts={view.accounts} />}
           {tab === "accounts" && <Accounts accounts={view.accounts} />}
           {tab === "categories" && (
             <>
@@ -148,6 +150,7 @@ const TAB_LABEL: Record<MoneyTab, string> = {
   movements: "Movements",
   recurrings: "Recurrings",
   debts: "Debts",
+  wishes: "Wishes",
   accounts: "Accounts",
   categories: "Categories",
 };

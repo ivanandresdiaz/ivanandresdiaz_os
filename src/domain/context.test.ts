@@ -107,6 +107,11 @@ const source: ContextSource = {
     },
     { id: "ex1", title: "Remotion", status: "exploration", whyNow: "", games: [], block: null, campaigns: [], chapters: [], endsOn: "2026-12-05" },
   ],
+  wishes: [
+    { id: "w1", name: "AirPods Pro", price: 1_200_000, link: "https://example.com/airpods", note: "for the gym" },
+    { id: "w2", name: "Desk lamp", price: 800_000, link: null, note: null },
+  ],
+  savings: 8_000_000,
 };
 
 const take = (selection: ContextSelection, key: Parameters<typeof toggleCategory>[2]) =>
@@ -259,6 +264,16 @@ describe("A Context", () => {
     expect(md).toContain("### Remotion\n\nExploration, ends on 2026-12-05");
     expect(md.indexOf("### Bruno")).toBeLessThan(md.indexOf("### Remotion"));
     expect(md.indexOf("### Remotion")).toBeLessThan(md.indexOf("### Fineract"));
+  });
+
+  it("gives the Wish List in priority with its total against the savings, only when picked", () => {
+    expect(renderContext(source, defaultSelection())).not.toContain("## Wish List");
+    const md = renderContext(source, take(defaultSelection(), "wishes"));
+    expect(md).toContain(
+      "## Wish List\n\nWhat I want to buy, in my priority, at estimated prices in Colombian pesos. A waiting room for wants, not purchases I approved.\n\n" +
+        "1. AirPods Pro: $1.200.000 (for the gym · https://example.com/airpods)\n2. Desk lamp: $800.000\n\n" +
+        "Total: $2.000.000, 25% of what is in my Savings Accounts today ($8.000.000).",
+    );
   });
 
   it("names its file after the day", () => {

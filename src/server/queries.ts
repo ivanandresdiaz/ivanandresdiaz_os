@@ -5,6 +5,7 @@ import * as s from "@/db/schema";
 import type { ContextSource, ContextTask } from "@/domain/context";
 import type { PassphraseRecord } from "@/domain/vault";
 import { getContextLearningPaths } from "./learning-paths";
+import { getPesoSavings } from "./money";
 import {
   addDays,
   localMoment,
@@ -1262,6 +1263,8 @@ export async function getContextSource(): Promise<ContextSource> {
     reviewMoveRows,
     structure,
     learningPaths,
+    wishRows,
+    savings,
   ] = await Promise.all([
     getActiveSeason(),
     getQuarter(ref),
@@ -1295,6 +1298,12 @@ export async function getContextSource(): Promise<ContextSource> {
     db.select().from(s.reviewMoves).orderBy(asc(s.reviewMoves.position)),
     getStructureOn(date),
     getContextLearningPaths(),
+    db
+      .select()
+      .from(s.moneyWishes)
+      .where(and(isNull(s.moneyWishes.boughtOn), isNull(s.moneyWishes.letGoAt)))
+      .orderBy(asc(s.moneyWishes.position), asc(s.moneyWishes.createdAt)),
+    getPesoSavings(),
   ]);
 
   const goalTitle = new Map(goalRows.map((g) => [g.id, g.title]));
@@ -1362,6 +1371,8 @@ export async function getContextSource(): Promise<ContextSource> {
       return type ? [{ weekday: b.weekday, startMin: b.startMin, endMin: b.endMin, type: type.name, kind: type.kind }] : [];
     }),
     learningPaths,
+    wishes: wishRows.map((w) => ({ id: w.id, name: w.name, price: w.price, link: w.link, note: w.note })),
+    savings,
   };
 }
 

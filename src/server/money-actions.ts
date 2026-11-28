@@ -27,6 +27,8 @@ import {
   receiptProblem,
 } from "@/domain/receipts";
 import { dueDateIn, MAX_EVERY_MONTHS } from "@/domain/recurring";
+import { normalizeLinkUrl } from "@/domain/links";
+import { MAX_WISH_NAME, MAX_WISH_NOTE } from "@/domain/wishes";
 import { deleteObject, objectSize, presignUpload } from "@/lib/r2";
 import { requireIvan } from "@/lib/session";
 import { today } from "@/lib/today";
@@ -845,5 +847,149 @@ export async function deleteDebt(fd: FormData) {
     }
   });
   await syncDeletions();
+  await done();
+}
+
+// ─── Wishes ──────────────────────────────────────────────────────────────────
+
+const wishNote = z
+  .string()
+  .trim()
+  .max(MAX_WISH_NOTE)
+  .transform((v) => v || null);
+
+const wishInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(1).max(MAX_WISH_NAME),
+  price: units,
+  link: z.string().trim(),
+  note: wishNote,
+});
+
+const openWish = and(isNull(s.moneyWishes.boughtOn), isNull(s.moneyWishes.letGoAt));
+
+/** After the last open one: a new Wish, or one brought back, waits at the end. */
+async function lastWishPosition(): Promise<number> {
+  const [row] = await db
+    .select({ last: sql<number>`coalesce(max(${s.moneyWishes.position}), -1)`.mapWith(Number) })
+    .from(s.moneyWishes)
+    .where(openWish);
+  return row.last + 1;
+}
+
+/** Adds a Wish, or changes it when it has an `id` (Q3, Q15). */
+export async function saveWish(input: z.input<typeof wishInput>): Promise<MoneyResult> {
+  await requireIvan();
+  const v = wishInput.parse(input);
+  const link = v.link ? normalizeLinkUrl(v.link) : null;
+  if (v.link && !link) return { error: "That link doesn't open: paste a web address." };
+  const fields = { name: v.name, price: v.price, link, note: v.note };
+  if (v.id) {
+    const [updated] = await db
+      .update(s.moneyWishes)
+      .set(fields)
+      .where(eq(s.moneyWishes.id, v.id))
+      .returning({ id: s.moneyWishes.id });
+    if (!updated) return { error: "That Wish no longer exists." };
+  } else {
+    await db.insert(s.moneyWishes).values({ ...fields, position: await lastWishPosition() });
+  }
+  await done();
+  return null;
+}
+
+/** For mistakes only; not buying it is Let go (Q15). */
+export async function deleteWish(fd: FormData) {
+  await requireIvan();
+  const { id } = z.object({ id: z.uuid() }).parse({ id: fd.get("id") });
+  await db.delete(s.moneyWishes).where(eq(s.moneyWishes.id, id));
+  await done();
+}
+
+/** The open Wishes in Ivan's priority (Q6). */
+export async function reorderWishes(input: { ids: string[] }) {
+  await requireIvan();
+  const { ids } = z.object({ ids: z.array(z.uuid()) }).parse(input);
+  const existing = await db.select({ id: s.moneyWishes.id }).from(s.moneyWishes).where(openWish);
+  const known = new Set(existing.map((w) => w.id));
+  if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id))) return;
+  await db.transaction(async (tx) => {
+    for (const [position, id] of ids.entries()) {
+      await tx.update(s.moneyWishes).set({ position }).where(eq(s.moneyWishes.id, id));
+    }
+  });
+  await done();
+}
+
+const buyInput = z.object({
+  id: z.uuid(),
+  paid: units,
+  date: isoDate,
+  /** The Expense it records; null when no Account paid it (a gift, paid outside), so nothing is recorded (Q4). */
+  expense: z
+    .object({ accountId: z.uuid(), categoryId: z.uuid(), receipts: z.array(receiptFileInput).max(MAX_RECEIPTS) })
+    .nullable(),
+});
+
+/** Bought, for good (Q14): what it cost, and a normal Expense when an Account paid it. */
+export async function buyWish(input: z.input<typeof buyInput>): Promise<MoneyResult> {
+  await requireIvan();
+  const v = buyInput.parse(input);
+  const e = v.expense;
+  if (e && !(await pesoAccount(e.accountId))) return { error: "Pick a peso Account." };
+  if (e && !(await categoryOfKind(e.categoryId, "expense"))) return { error: "Pick a Category." };
+  const uploads = await checkUploads(e?.receipts ?? []);
+  if ("error" in uploads) return uploads;
+  const result = await db.transaction(async (tx): Promise<MoneyResult> => {
+    const [wish] = await tx
+      .update(s.moneyWishes)
+      .set({ boughtOn: v.date, paid: v.paid })
+      .where(and(eq(s.moneyWishes.id, v.id), openWish))
+      .returning();
+    if (!wish) return { error: "That Wish is no longer open." };
+    if (e) {
+      const [movement] = await tx
+        .insert(s.moneyMovements)
+        .values({
+          kind: "expense",
+          amount: v.paid,
+          accountId: e.accountId,
+          categoryId: e.categoryId,
+          date: v.date,
+          note: wish.name,
+        })
+        .returning({ id: s.moneyMovements.id });
+      await attach(tx, movement.id, uploads.rows);
+    }
+    return null;
+  });
+  if (result) return result;
+  await done();
+  return null;
+}
+
+/** Not buying it, with an optional why (Q9). */
+export async function letGoWish(input: { id: string; note: string }): Promise<MoneyResult> {
+  await requireIvan();
+  const v = z.object({ id: z.uuid(), note: wishNote }).parse(input);
+  const [wish] = await db
+    .update(s.moneyWishes)
+    .set({ letGoAt: new Date(), letGoNote: v.note })
+    .where(and(eq(s.moneyWishes.id, v.id), openWish))
+    .returning({ id: s.moneyWishes.id });
+  if (!wish) return { error: "That Wish is no longer open." };
+  await done();
+  return null;
+}
+
+/** A Wish let go comes back to the list, last (Q9). */
+export async function bringBackWish(input: { id: string }) {
+  await requireIvan();
+  const { id } = z.object({ id: z.uuid() }).parse(input);
+  const position = await lastWishPosition();
+  await db
+    .update(s.moneyWishes)
+    .set({ letGoAt: null, letGoNote: null, position })
+    .where(and(eq(s.moneyWishes.id, id), isNull(s.moneyWishes.boughtOn)));
   await done();
 }

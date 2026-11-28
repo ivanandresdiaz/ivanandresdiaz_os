@@ -1141,3 +1141,30 @@ export const moneyDebtPayments = pgTable(
   },
   (t) => [index("money_debt_payments_debt").on(t.debtId), check("money_debt_payment_amount", sql`${t.amount} > 0`)],
 );
+
+/**
+ * Something Ivan wants to buy, with its estimated price in pesos (Ronda 63):
+ * a waiting room for wants, not a shopping list. Open ones are in Ivan's
+ * `position`. Bought (`boughtOn`, with what he `paid`) is final and keeps no
+ * link to its Expense; Let go (`letGoAt`) is not buying it, and can be undone.
+ */
+export const moneyWishes = pgTable(
+  "money_wishes",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    price: money("price").notNull(),
+    link: text("link"),
+    note: text("note"),
+    position: integer("position").notNull().default(0),
+    boughtOn: isoDate("bought_on"),
+    paid: money("paid"),
+    letGoAt: timestamp("let_go_at", { withTimezone: true }),
+    letGoNote: text("let_go_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("money_wish_price", sql`${t.price} > 0`),
+    check("money_wish_paid", sql`${t.paid} is null or ${t.paid} > 0`),
+  ],
+);

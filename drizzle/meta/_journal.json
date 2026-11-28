@@ -225,6 +225,13 @@
       "when": 1794692940489,
       "tag": "0031_money_debts",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795883613656,
+      "tag": "0032_money_wishes",
+      "breakpoints": true
     }
   ]
 }

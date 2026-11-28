@@ -197,10 +197,10 @@ function DebtRow({ debt: d, today }: { debt: DebtView; today: IsoDate }) {
   );
 }
 
-type Choices = MoneyChoices & { today: string };
+export type Choices = MoneyChoices & { today: string };
 
 /** The Accounts and Categories a Debt's dialogs pick from, loaded when one opens. */
-function useChoices() {
+export function useChoices() {
   const [choices, setChoices] = useState<Choices | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -231,7 +231,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 }
 
 /** Category chips of one kind, with "+ New" to create one there. */
-function CategoryPicker({
+export function CategoryPicker({
   legend,
   kind,
   value,
@@ -300,7 +300,7 @@ function CategoryPicker({
 }
 
 /** Peso Accounts only: a Debt is in pesos (Q7). */
-function AccountPicker({
+export function AccountPicker({
   legend,
   value,
   onChange,
@@ -327,7 +327,7 @@ function AccountPicker({
   );
 }
 
-function Dialog({
+export function Dialog({
   dialog,
   title,
   onClose,

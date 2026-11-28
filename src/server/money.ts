@@ -22,6 +22,7 @@ import {
   type Resolutions,
 } from "@/domain/recurring";
 import { debtLeft, debtState, type DebtSide, type DebtState } from "@/domain/debts";
+import { wishState, type WishState } from "@/domain/wishes";
 import { presignView } from "@/lib/r2";
 
 export type AccountView = AccountRef & {
@@ -122,6 +123,21 @@ export type MoneyMonthView = {
   occurrences: OccurrenceView[];
   /** Every Debt, open or not: they don't belong to a month. */
   debts: DebtView[];
+  /** Every Wish: open ones in Ivan's priority, then bought and let go, newest first. */
+  wishes: WishView[];
+};
+
+export type WishView = {
+  id: string;
+  name: string;
+  price: number;
+  link: string | null;
+  note: string | null;
+  state: WishState;
+  /** What it cost, once bought. */
+  paid: number | null;
+  /** Why Ivan let it go, when he said. */
+  letGoNote: string | null;
 };
 
 export type DebtPaymentView = {
@@ -364,7 +380,52 @@ export async function getMoneyMonth(month: IsoMonth, today: IsoDate): Promise<Mo
     recurrings,
     occurrences,
     debts,
+    wishes: await getWishes(),
   };
+}
+
+async function getWishes(): Promise<WishView[]> {
+  const rows = await db.select().from(s.moneyWishes).orderBy(asc(s.moneyWishes.position), asc(s.moneyWishes.createdAt));
+  const views = rows.map((w) => ({
+    view: {
+      id: w.id,
+      name: w.name,
+      price: w.price,
+      link: w.link,
+      note: w.note,
+      state: wishState(w),
+      paid: w.paid,
+      letGoNote: w.letGoNote,
+    } satisfies WishView,
+    // Bought and let go, newest first.
+    closed: w.boughtOn ?? w.letGoAt?.toISOString() ?? "",
+  }));
+  const open = views.filter((w) => w.view.state === "open");
+  const closed = views.filter((w) => w.view.state !== "open").sort((a, b) => b.closed.localeCompare(a.closed));
+  return [...open, ...closed].map((w) => w.view);
+}
+
+/** What is in the peso Savings Accounts right now. */
+export async function getPesoSavings(): Promise<number> {
+  const accounts = await db.select().from(s.moneyAccounts).where(eq(s.moneyAccounts.savings, true));
+  const pesos = accounts.filter((a) => a.currency === "COP");
+  if (pesos.length === 0) return 0;
+  const ids = pesos.map((a) => a.id);
+  const [flows, adjustments] = await Promise.all([
+    db
+      .select({
+        kind: s.moneyMovements.kind,
+        amount: s.moneyMovements.amount,
+        accountId: s.moneyMovements.accountId,
+        toAccountId: s.moneyMovements.toAccountId,
+        toAmount: s.moneyMovements.toAmount,
+      })
+      .from(s.moneyMovements)
+      .where(or(inArray(s.moneyMovements.accountId, ids), inArray(s.moneyMovements.toAccountId, ids))),
+    db.select().from(s.moneyAdjustments).where(inArray(s.moneyAdjustments.accountId, ids)),
+  ]);
+  const balance = balances(pesos, flows, adjustments);
+  return pesos.reduce((sum, a) => sum + (balance.get(a.id) ?? a.openingBalance), 0);
 }
 
 /** Every Debt with its payments and reminder; open ones first, the nearest due first. */

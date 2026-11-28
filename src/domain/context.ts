@@ -1,5 +1,6 @@
 import { OS_PRIMER } from "./context-primer";
 import { addDays, formatMinutes, WEEKDAY_NAMES, weekdayOf, type IsoDate, type Weekday } from "./dates";
+import { formatAmount, shareLabel } from "./money";
 import type { CampaignStatus } from "./plan";
 
 /**
@@ -56,6 +57,9 @@ export type ContextLearningPath = {
 };
 
 /** Everything a Context can be made of, as Ivan OS holds it today. Lists run newest first. */
+/** An open Wish, at its estimated price in pesos. */
+export type ContextWish = { id: string; name: string; price: number; link: string | null; note: string | null };
+
 export type ContextSource = {
   today: IsoDate;
   quarter: { label: string; title: string; body: string };
@@ -77,6 +81,10 @@ export type ContextSource = {
   structure: { weekday: Weekday; startMin: number; endMin: number; type: string; kind: "habit" | "container" }[];
   /** Active first, then the Exploration, the Candidates in priority and the Done ones. Dropped ones stay out. */
   learningPaths: ContextLearningPath[];
+  /** The open Wishes, in Ivan's priority. */
+  wishes: ContextWish[];
+  /** What is in the peso Savings Accounts today. */
+  savings: number;
 };
 
 export const CONTEXT_CATEGORIES = [
@@ -92,6 +100,7 @@ export const CONTEXT_CATEGORIES = [
   { key: "learning", label: "Learning entries" },
   { key: "reviews", label: "Weekly Reviews" },
   { key: "structure", label: "My Structure" },
+  { key: "wishes", label: "Wish List" },
 ] as const;
 
 export type ContextCategory = (typeof CONTEXT_CATEGORIES)[number]["key"];
@@ -210,6 +219,13 @@ export function contextItems(source: ContextSource, key: ContextCategory): Conte
         label: `Week of ${r.weekOf}`,
         detail: `Felt ${r.feltScore}/10`,
         text: `${r.notes}\n${r.moves.join("\n")}`,
+      }));
+    case "wishes":
+      return source.wishes.map((w) => ({
+        id: w.id,
+        label: w.name,
+        detail: formatAmount(w.price, "COP"),
+        text: [w.name, w.note ?? ""].join("\n"),
       }));
     default:
       return [];
@@ -549,6 +565,28 @@ export function renderContext(source: ContextSource, selection: ContextSelection
     }
     if (parts.length === 2) parts.push("No Blocks yet.");
     sections.push(parts.join("\n\n"));
+  }
+
+  if (picked("wishes").length > 0) {
+    const ids = pickedIds("wishes");
+    const wishes = source.wishes.filter((w) => ids.has(w.id));
+    const total = wishes.reduce((sum, w) => sum + w.price, 0);
+    const lines = wishes.map((w, i) => {
+      const facts = [w.note, w.link].filter(Boolean).join(" · ");
+      return `${i + 1}. ${w.name}: ${formatAmount(w.price, "COP")}${facts ? ` (${facts})` : ""}`;
+    });
+    const saved =
+      source.savings > 0
+        ? `, ${shareLabel(total / source.savings)} of what is in my Savings Accounts today (${formatAmount(source.savings, "COP")})`
+        : "";
+    sections.push(
+      [
+        "## Wish List",
+        "What I want to buy, in my priority, at estimated prices in Colombian pesos. A waiting room for wants, not purchases I approved.",
+        lines.join("\n"),
+        `Total: ${formatAmount(total, "COP")}${saved}.`,
+      ].join("\n\n"),
+    );
   }
 
   if (selection.topic.trim()) sections.push(`## What I want to talk about\n\n${nest(selection.topic, 2)}`);
