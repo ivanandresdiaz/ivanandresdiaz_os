@@ -960,6 +960,10 @@ Ronda 62 subida (commit f0bee6a). Migración 0031 (`money_debts`, `money_debt_pa
 - **Adjuntar al pagar**: Pay / Collect tiene "Attach photo or PDF" cuando mueve una Account; queda en el movimiento del pago (se ve también en Transactions). Sin Account no hay dónde guardarlo, así que el campo no aparece.
 - Deshacer un pago ahora borra también los archivos de sus Receipts en R2.
 
+## Profile, compartir el Context como .md — Subida (2026-11-28), sin migración
+
+- **Share .md**, junto a Copy en Profile → Context: en el iPhone abre el menú de compartir con el Context como archivo `ivan-context-<día>.md` (a la app de Claude o ChatGPT, WhatsApp, Files, AirDrop). Donde no se pueden compartir archivos (el computador, quizá Chrome en Android) el mismo archivo se descarga. Cerrar el menú sin elegir no hace nada. Sigue sin guardarse nada en el servidor.
+
 ## Money, pestañas, tortas y Campaigns — Subida (2026-11-14), commit a2931f7, 0029 y 0030 en Neon
 
 Ronda 61 subida (commit a2931f7). Migraciones 0029 (`money_movement_campaigns`, `money_recurring_campaigns`, solo tablas nuevas) y 0030 (`money_categories.kind`, nombre único por clase, y el Income puede llevar Category; solo afloja reglas) aplicadas en local y en Neon (31 migraciones). En Neon hay 1 Income y 2 Recurrings de Income sin Category: saldrán como "No Category" hasta que Ivan les ponga una.
