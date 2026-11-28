@@ -954,6 +954,12 @@ Ronda 62 subida (commit f0bee6a). Migración 0031 (`money_debts`, `money_debt_pa
 
 - **Balance today**, arriba de Income / Expenses / Saved: la suma de los saldos de hoy de todas las Accounts, una línea por moneda sin convertir (Q9), en rojo si queda bajo 0. Debajo, cuánto es para usar y cuánto está en Savings Accounts (solo si hay algo en Savings). Es el saldo de hoy aunque se mire otro mes. "N Accounts →" abre la pestaña Accounts con el detalle. No resta las Debts.
 
+## Money, Receipts en los pagos de Debts — Subida (2026-11-28), sin migración
+
+- **Ver el Receipt de un pago**: al abrir "N payments" de una Debt, cada pago con Receipts muestra 📎 y sus miniaturas; tocar una abre la foto o el PDF. Ya no hay que buscarlo en Transactions.
+- **Adjuntar al pagar**: Pay / Collect tiene "Attach photo or PDF" cuando mueve una Account; queda en el movimiento del pago (se ve también en Transactions). Sin Account no hay dónde guardarlo, así que el campo no aparece.
+- Deshacer un pago ahora borra también los archivos de sus Receipts en R2.
+
 ## Money, pestañas, tortas y Campaigns — Subida (2026-11-14), commit a2931f7, 0029 y 0030 en Neon
 
 Ronda 61 subida (commit a2931f7). Migraciones 0029 (`money_movement_campaigns`, `money_recurring_campaigns`, solo tablas nuevas) y 0030 (`money_categories.kind`, nombre único por clase, y el Income puede llevar Category; solo afloja reglas) aplicadas en local y en Neon (31 migraciones). En Neon hay 1 Income y 2 Recurrings de Income sin Category: saldrán como "No Category" hasta que Ivan les ponga una.
