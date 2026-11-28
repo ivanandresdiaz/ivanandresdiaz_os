@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import {
   categoryState,
+  contextFileName,
   contextSize,
   defaultSelection,
   isPicked,
@@ -258,6 +259,10 @@ describe("A Context", () => {
     expect(md).toContain("### Remotion\n\nExploration, ends on 2026-12-05");
     expect(md.indexOf("### Bruno")).toBeLessThan(md.indexOf("### Remotion"));
     expect(md.indexOf("### Remotion")).toBeLessThan(md.indexOf("### Fineract"));
+  });
+
+  it("names its file after the day", () => {
+    expect(contextFileName("2026-11-28")).toBe("ivan-context-2026-11-28.md");
   });
 
   it("counts its words and roughly its tokens", () => {

@@ -5,6 +5,7 @@ import {
   categoryState,
   clampCount,
   CONTEXT_CATEGORIES,
+  contextFileName,
   contextItems,
   contextSize,
   DEFAULT_COUNTS,
@@ -106,6 +107,27 @@ export function ContextBuilder({ source }: { source: ContextSource }) {
     setTimeout(() => setCopied(null), 2000);
   }
 
+  /** The phone's share sheet with the Context as a .md file; where there is none, the file downloads. */
+  async function share() {
+    const name = contextFileName(source.today);
+    const file = new File([markdown], name, { type: "text/markdown" });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "My context" });
+        return;
+      } catch (error) {
+        // Closing the share sheet isn't a failure.
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const toggleOpen = (key: ContextCategory) =>
     setOpen((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
 
@@ -114,8 +136,8 @@ export function ContextBuilder({ source }: { source: ContextSource }) {
       <div>
         <h2 className="font-semibold">Generate my context</h2>
         <p className="text-sm text-muted">
-          Pick what an AI should know about you, then copy it. Nothing is saved or sent; it only leaves Ivan OS when you
-          copy it.
+          Pick what an AI should know about you, then copy or share it. Nothing is saved or sent; it only leaves Ivan OS
+          when you copy or share it.
         </p>
       </div>
 
@@ -234,6 +256,14 @@ export function ContextBuilder({ source }: { source: ContextSource }) {
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={copy} className="btn-primary min-h-10 px-4">
               {copied === "yes" ? "Copied ✓" : "Copy"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void share()}
+              className="btn min-h-10 px-4"
+              title="Share or download it as a .md file"
+            >
+              Share .md
             </button>
             <span className="text-xs text-muted">
               {size.words.toLocaleString("en-US")} words · ~{size.tokens.toLocaleString("en-US")} tokens

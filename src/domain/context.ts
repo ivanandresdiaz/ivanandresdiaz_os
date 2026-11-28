@@ -556,6 +556,11 @@ export function renderContext(source: ContextSource, selection: ContextSelection
   return `${sections.join("\n\n")}\n`;
 }
 
+/** The name of a Context shared or downloaded as a file. */
+export function contextFileName(today: string): string {
+  return `ivan-context-${today}.md`;
+}
+
 /** How big a Context is: its words, and roughly its tokens (about 4 characters each). */
 export function contextSize(markdown: string): { words: number; tokens: number } {
   return { words: markdown.split(/\s+/).filter(Boolean).length, tokens: Math.ceil(markdown.length / 4) };
