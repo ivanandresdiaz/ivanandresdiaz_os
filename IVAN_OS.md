@@ -947,9 +947,9 @@ Origen: Ivan quiere ver lo que planea comprar y cuánto cuesta. Su Season dice "
 | Q16 | Qué va al Context | ✅ Los abiertos en mi prioridad, con precio, nota y enlace, y el total con su % de lo ahorrado. Bought y Let go quedan fuera. |
 | Q17 | Pestaña en el celular | ✅ Se llama "Wishes" (cabe con las otras cinco); la lista sigue siendo la Wish List. |
 
-## Money, Wish List — construido en local (2026-11-28), 0032 pendiente en Neon
+## Money, Wish List — Subida (2026-11-28), commit 10d721a, 0032 en Neon
 
-Ronda 63 construida. Migración 0032 (`money_wishes`, solo una tabla nueva) aplicada en local (33 migraciones).
+Ronda 63 subida (commit 10d721a). Migración 0032 (`money_wishes`, solo una tabla nueva) aplicada en local y en Neon (33 migraciones).
 
 - **Pestaña Wishes** (después de Debts): arriba "Wishes $X" y "N% of your savings" (lo que hay hoy en las Savings Accounts de pesos; sin ahorro no sale). "+ Wish" con qué, precio en pesos, enlace y nota opcionales. Los abiertos en mi prioridad con ⠿; cada uno muestra precio, nota, enlace, y Let go / Bought.
 - **Bought**: lo que costó (empieza en el precio), fecha, y "From an Account" (marcada) con Account de pesos, Category de Expense y Receipts: queda un Expense normal con el nombre del Wish como nota. Sin Account no se registra nada. Es final; plegado en "Bought" con nombre y lo que pagué.
