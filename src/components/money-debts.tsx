@@ -16,6 +16,7 @@ import {
 } from "@/server/money-actions";
 import type { DebtView, MoneyChoices } from "@/server/money";
 import { ConfirmDelete, keepEvents } from "./confirm-delete";
+import { ClipIcon, ReceiptLinks, ReceiptsField, useReceipts } from "./money-receipts";
 import { Segmented } from "./segmented";
 import { shortDate } from "./upkeeps";
 import { useRemembered } from "./use-remembered";
@@ -169,19 +170,25 @@ function DebtRow({ debt: d, today }: { debt: DebtView; today: IsoDate }) {
       {showPayments && (
         <ul className="flex flex-col border-l border-line pl-2">
           {d.payments.map((p) => (
-            <li key={p.id} className="flex items-baseline gap-2 px-1 py-1 text-sm">
-              <span className="w-20 shrink-0 text-xs text-muted">{shortDate(p.date, today)}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted">{p.accountName ?? "No Account"}</span>
-              <span className="shrink-0 tabular-nums">{formatAmount(p.amount, "COP")}</span>
-              <ConfirmDelete
-                action={async () => {
-                  await deleteDebtPayment({ id: p.id });
-                }}
-                id={p.id}
-                what="payment"
-                title={formatAmount(p.amount, "COP")}
-                buttonTitle={p.movementId ? "Undo it; its movement goes too" : "Undo it"}
-              />
+            <li key={p.id} className="flex flex-col gap-1 px-1 py-1 text-sm">
+              <div className="flex items-baseline gap-2">
+                <span className="w-20 shrink-0 text-xs text-muted">{shortDate(p.date, today)}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted">
+                  <span className="truncate">{p.accountName ?? "No Account"}</span>
+                  {p.receipts.length > 0 && <ClipIcon className="size-3.5 shrink-0" />}
+                </span>
+                <span className="shrink-0 tabular-nums">{formatAmount(p.amount, "COP")}</span>
+                <ConfirmDelete
+                  action={async () => {
+                    await deleteDebtPayment({ id: p.id });
+                  }}
+                  id={p.id}
+                  what="payment"
+                  title={formatAmount(p.amount, "COP")}
+                  buttonTitle={p.movementId ? "Undo it; its movement goes too" : "Undo it"}
+                />
+              </div>
+              <ReceiptLinks receipts={p.receipts} className="pl-22" />
             </li>
           ))}
         </ul>
@@ -626,6 +633,7 @@ function PayDialog({ debt, onClose }: { debt: DebtView; onClose: () => void }) {
   const [date, setDate] = useState("");
   const [moves, setMoves] = useState(true);
   const [accountId, setAccountId] = useState<string | null>(null);
+  const receipts = useReceipts();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const units = parseAmount(amount, "COP");
@@ -640,21 +648,34 @@ function PayDialog({ debt, onClose }: { debt: DebtView; onClose: () => void }) {
     const problem = paymentProblem(units, debt.left);
     if (problem) return setError(problem);
     if (moves && !account) return setError("Pick an Account.");
+    if (moves && receipts.uploading) return setError("Wait for the files to finish uploading.");
     startTransition(async () => {
       const result = await payDebt({
         debtId: debt.id,
         amount: units!,
         date: date || choices!.today,
         accountId: moves ? account!.id : null,
+        receipts: moves ? receipts.payload().add : [],
       });
       if (result) return setError(result.error);
-      if (moves) setLastAccount(account!.id);
+      // Without an Account nothing holds the uploads, so closing deletes them.
+      if (moves) {
+        receipts.markSaved();
+        setLastAccount(account!.id);
+      }
       close();
     });
   }
 
   return (
-    <Dialog dialog={dialog} title={title} onClose={onClose}>
+    <Dialog
+      dialog={dialog}
+      title={title}
+      onClose={() => {
+        receipts.discardUnsaved();
+        onClose();
+      }}
+    >
       <form
           className="flex flex-col gap-4 p-4"
           onSubmit={(event) => {
@@ -706,6 +727,7 @@ function PayDialog({ debt, onClose }: { debt: DebtView; onClose: () => void }) {
           {moves && choices && (
             <AccountPicker legend={owe ? "From" : "Into"} value={account?.id ?? null} onChange={setAccountId} choices={choices} />
           )}
+          {moves && <ReceiptsField receipts={receipts} />}
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
@@ -714,7 +736,7 @@ function PayDialog({ debt, onClose }: { debt: DebtView; onClose: () => void }) {
             <button type="button" className="btn" onClick={close}>
               Cancel
             </button>
-            <button className="btn-primary min-h-9 px-4" disabled={pending || !choices}>
+            <button className="btn-primary min-h-9 px-4" disabled={pending || !choices || (moves && receipts.uploading)}>
               {pending ? "Saving…" : owe ? "Pay" : "Collect"}
             </button>
           </div>

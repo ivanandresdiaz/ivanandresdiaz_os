@@ -349,6 +349,12 @@ export async function deleteCategory(fd: FormData) {
 // ─── Movements ───────────────────────────────────────────────────────────────
 
 const receiptKeyInput = z.string().refine(isReceiptKey, "Not a Receipt");
+/** A file already uploaded, to attach. */
+const receiptFileInput = z.object({
+  key: receiptKeyInput,
+  name: z.string().trim().min(1).max(MAX_RECEIPT_NAME),
+  contentType: z.string(),
+});
 
 const movementInput = z.object({
   id: z.uuid().optional(),
@@ -361,9 +367,7 @@ const movementInput = z.object({
   /** Receipts already uploaded to attach, and attached ones to take off. */
   receipts: z
     .object({
-      add: z
-        .array(z.object({ key: receiptKeyInput, name: z.string().trim().min(1).max(MAX_RECEIPT_NAME), contentType: z.string() }))
-        .max(MAX_RECEIPTS),
+      add: z.array(receiptFileInput).max(MAX_RECEIPTS),
       remove: z.array(z.uuid()).max(MAX_RECEIPTS),
     })
     .optional(),
@@ -747,6 +751,8 @@ const paymentInput = z.object({
   date: isoDate,
   /** Null: no Account moves, only the Debt goes down (Q11). */
   accountId: z.uuid().nullable(),
+  /** Uploaded Receipts, attached to the movement it records. */
+  receipts: z.array(receiptFileInput).max(MAX_RECEIPTS).optional(),
 });
 
 /** Pays (I owe) or collects (Owed to me) part or all of what is left. */
@@ -754,6 +760,10 @@ export async function payDebt(input: z.input<typeof paymentInput>): Promise<Mone
   await requireIvan();
   const v = paymentInput.parse(input);
   if (v.accountId && !(await pesoAccount(v.accountId))) return { error: "Pick a peso Account." };
+  const add = v.receipts ?? [];
+  if (add.length > 0 && !v.accountId) return { error: "Receipts go with a payment that moves an Account." };
+  const uploads = await checkUploads(add);
+  if ("error" in uploads) return uploads;
   let reminder: string | null = null;
   const result = await db.transaction(async (tx): Promise<MoneyResult> => {
     const [debt] = await tx.select().from(s.moneyDebts).where(eq(s.moneyDebts.id, v.debtId)).for("update");
@@ -774,6 +784,7 @@ export async function payDebt(input: z.input<typeof paymentInput>): Promise<Mone
         })
         .returning({ id: s.moneyMovements.id });
       movementId = movement.id;
+      await attach(tx, movement.id, uploads.rows);
     }
     await tx.insert(s.moneyDebtPayments).values({ debtId: debt.id, amount: v.amount, date: v.date, movementId });
     reminder = await followReminder(tx, debt.id);
@@ -791,8 +802,14 @@ export async function deleteDebtPayment(input: { id: string }) {
   const { id } = z.object({ id: z.uuid() }).parse(input);
   const [payment] = await db.select().from(s.moneyDebtPayments).where(eq(s.moneyDebtPayments.id, id));
   if (!payment) return;
-  if (payment.movementId) await db.delete(s.moneyMovements).where(eq(s.moneyMovements.id, payment.movementId));
-  else await db.delete(s.moneyDebtPayments).where(eq(s.moneyDebtPayments.id, id));
+  if (payment.movementId) {
+    const receipts = await db
+      .select({ key: s.moneyReceipts.key })
+      .from(s.moneyReceipts)
+      .where(eq(s.moneyReceipts.movementId, payment.movementId));
+    await db.delete(s.moneyMovements).where(eq(s.moneyMovements.id, payment.movementId));
+    await Promise.all(receipts.map((r) => deleteObject(r.key)));
+  } else await db.delete(s.moneyDebtPayments).where(eq(s.moneyDebtPayments.id, id));
   await done();
 }
 

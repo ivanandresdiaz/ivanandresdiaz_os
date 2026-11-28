@@ -170,12 +170,35 @@ export function ReceiptsField({ receipts }: { receipts: ReceiptsState }) {
   );
 }
 
-function ReceiptThumb({ receipt }: { receipt: ReceiptView }) {
+/** Receipts to look at, not change: each opens in a new tab. */
+export function ReceiptLinks({ receipts, className = "" }: { receipts: ReceiptView[]; className?: string }) {
+  if (receipts.length === 0) return null;
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${className}`}>
+      {receipts.map((r) => (
+        <a
+          key={r.id}
+          href={r.url}
+          target="_blank"
+          rel="noreferrer"
+          title={r.name}
+          aria-label={`Open ${r.name}`}
+          className="rounded hover:ring-2 hover:ring-accent"
+        >
+          <ReceiptThumb receipt={r} big />
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function ReceiptThumb({ receipt, big = false }: { receipt: ReceiptView; big?: boolean }) {
+  const size = big ? "size-14" : "size-9";
   if (isPicture(receipt.contentType)) {
     // eslint-disable-next-line @next/next/no-img-element -- a signed R2 link, not an optimizable asset
-    return <img src={receipt.url} alt="" className="size-9 shrink-0 rounded object-cover" />;
+    return <img src={receipt.url} alt="" className={`${size} shrink-0 rounded object-cover`} />;
   }
-  return <FileIcon pdf={receipt.contentType === "application/pdf"} />;
+  return <FileIcon pdf={receipt.contentType === "application/pdf"} size={size} />;
 }
 
 export function ClipIcon({ className = "size-4" }: { className?: string }) {
@@ -186,9 +209,11 @@ export function ClipIcon({ className = "size-4" }: { className?: string }) {
   );
 }
 
-function FileIcon({ pdf }: { pdf: boolean }) {
+function FileIcon({ pdf, size = "size-9" }: { pdf: boolean; size?: string }) {
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded bg-background text-[10px] font-semibold text-muted">
+    <span
+      className={`flex ${size} shrink-0 items-center justify-center rounded bg-background text-[10px] font-semibold text-muted`}
+    >
       {pdf ? "PDF" : "IMG"}
     </span>
   );

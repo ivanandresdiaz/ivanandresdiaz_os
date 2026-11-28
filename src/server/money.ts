@@ -131,6 +131,8 @@ export type DebtPaymentView = {
   /** The movement it recorded, when it moved an Account. */
   movementId: string | null;
   accountName: string | null;
+  /** The Receipts of its movement. */
+  receipts: ReceiptView[];
 };
 export type DebtView = {
   id: string;
@@ -391,8 +393,13 @@ async function getDebts(
       amount: p.amount,
       movementId: p.movementId,
       accountName: accountId ? (accounts.get(accountId)?.name ?? null) : null,
+      receipts: [],
     });
     paymentsOf.set(p.debtId, list);
+  }
+  const receipts = await receiptsOf(paymentRows.flatMap(({ payment: p }) => (p.movementId ? [p.movementId] : [])));
+  for (const list of paymentsOf.values()) {
+    for (const p of list) if (p.movementId) p.receipts = receipts.get(p.movementId) ?? [];
   }
   const views: DebtView[] = debtRows.map(({ debt: d, reminder: r }) => {
     const payments = paymentsOf.get(d.id) ?? [];
@@ -415,22 +422,30 @@ async function getDebts(
   return views.sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
 }
 
-/** Fills in each movement's Receipts, with a link to open each one. */
-async function addReceipts(movements: MovementView[]) {
-  if (movements.length === 0) return;
-  const byId = new Map(movements.map((m) => [m.id, m]));
+/** The Receipts of these movements, with a link to open each one. */
+async function receiptsOf(movementIds: string[]): Promise<Map<string, ReceiptView[]>> {
+  const found = new Map<string, ReceiptView[]>();
+  if (movementIds.length === 0) return found;
   const rows = await db
     .select()
     .from(s.moneyReceipts)
-    .where(inArray(s.moneyReceipts.movementId, [...byId.keys()]))
+    .where(inArray(s.moneyReceipts.movementId, movementIds))
     .orderBy(asc(s.moneyReceipts.createdAt));
   const links = await Promise.all(rows.map((r) => presignView(r.key)));
   rows.forEach((r, i) => {
-    byId.get(r.movementId)!.receipts.push({ id: r.id, name: r.name, contentType: r.contentType, url: links[i] });
+    const list = found.get(r.movementId) ?? [];
+    list.push({ id: r.id, name: r.name, contentType: r.contentType, url: links[i] });
+    found.set(r.movementId, list);
   });
+  return found;
 }
 
-/** Fills in the Campaigns each movement serves. */
+/** Fills in each movement's Receipts. */
+async function addReceipts(movements: MovementView[]) {
+  const found = await receiptsOf(movements.map((m) => m.id));
+  for (const m of movements) m.receipts.push(...(found.get(m.id) ?? []));
+}
+
 async function addCampaigns(movements: MovementView[]) {
   if (movements.length === 0) return;
   const byId = new Map(movements.map((m) => [m.id, m]));
