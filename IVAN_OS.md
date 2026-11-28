@@ -923,6 +923,40 @@ Migración 0027 (`money_recurrings`, `money_recurring_occurrences`, `money_adjus
 | Q17 | Recurrings por clase | ✅ La pestaña Recurrings tiene un control segmentado Expenses / Income / Transfers (con cuántos hay de cada uno) que filtra "This month" y "All Recurrings". Transfers va también, para que el 1M al ahorro no se pierda. "+ Recurring" abre en la clase elegida. |
 | Q18 | Total del mes en Recurrings | ✅ "This month" muestra "Confirmed $X / $Y" con una barra, para la clase elegida y por moneda. $Y es todo lo que vence en el mes menos lo saltado; lo confirmado cuenta con el monto que se registró de verdad. Lo vencido de meses anteriores cuenta en su mes, no en este. |
 
+## Ronda 63 — Money: Wish List (2026-11-28)
+
+Origen: Ivan quiere ver lo que planea comprar y cuánto cuesta. Su Season dice "No new gear" y "Save 1M COP every payday until I reach 12M COP", así que la lista no puede volverse una lista de compras aprobadas.
+
+| # | Decisión | Estado |
+|---|---|---|
+| Q1 | Para qué | ✅ Una sala de espera para lo que quiero, no una lista de compras: el total se ve junto a lo que tengo ahorrado, y soltar un Wish sin comprarlo cuenta (Let go), no se borra. |
+| Q2 | Nombre | ✅ Wish (uno) y Wish List (la lista). |
+| Q3 | Qué lleva | ✅ Nombre, precio estimado en pesos, y opcionales un enlace y una nota. Sin dólares, sin fotos, sin Category hasta comprarlo. |
+| Q4 | Comprarlo | ✅ Bought con el precio real (empieza en el estimado), Account de pesos, fecha y Category de Expense: queda un Expense normal, con su Receipt si quiero. También "sin Account" (un regalo o pagado por fuera): no se registra movimiento. |
+| Q5 | Dónde | ✅ Pestaña en Money después de Debts. Arriba el total de los abiertos; abajo los abiertos, y plegados los Bought y los Let go. |
+| Q6 | Orden | ✅ Mi prioridad, arrastrando ⠿. El primero es lo siguiente que compraría. |
+| Q7 | Junto al total | ✅ "Wishes $X · N% of your savings": el % de lo que hay hoy en las Savings Accounts. No bloquea nada. Sin la meta de 12M. |
+| Q8 | Tiempo esperando | ❌ No se muestra: "es ruido; si es importante lo veré". Sin bloqueo ni enfriamiento. |
+| Q9 | Let go | ✅ Un toque, con un porqué opcional. Plegados: "Let go · $X not spent". Un Wish soltado puede volver a la lista. |
+| Q10 | Ligarlo a su Expense | ❌ Sin etiqueta "· Wish" en Movements y sin reabrir al borrar el Expense: "no quiero boilerplate". |
+| Q11 | Real contra estimado | ❌ No se muestra el estimado junto al precio pagado. |
+| Q12 | Campaigns | ✅ El Wish no lleva Campaign; el Expense puede ligarse después desde Movements. |
+| Q13 | Context | ✅ Categoría Wish List en Profile → Context, apagada por defecto. |
+| Q14 | Deshacer un Bought | ✅ No hay deshacer: un Bought es final; si me equivoqué, borro el Expense en Movements y creo el Wish de nuevo. Un Bought muestra solo el nombre y lo que pagué. |
+| Q15 | Editar y borrar | ✅ Tocarlo lo edita. Delete solo para errores, con confirmación; no comprarlo es Let go. |
+| Q16 | Qué va al Context | ✅ Los abiertos en mi prioridad, con precio, nota y enlace, y el total con su % de lo ahorrado. Bought y Let go quedan fuera. |
+| Q17 | Pestaña en el celular | ✅ Se llama "Wishes" (cabe con las otras cinco); la lista sigue siendo la Wish List. |
+
+## Money, Wish List — construido en local (2026-11-28), 0032 pendiente en Neon
+
+Ronda 63 construida. Migración 0032 (`money_wishes`, solo una tabla nueva) aplicada en local (33 migraciones).
+
+- **Pestaña Wishes** (después de Debts): arriba "Wishes $X" y "N% of your savings" (lo que hay hoy en las Savings Accounts de pesos; sin ahorro no sale). "+ Wish" con qué, precio en pesos, enlace y nota opcionales. Los abiertos en mi prioridad con ⠿; cada uno muestra precio, nota, enlace, y Let go / Bought.
+- **Bought**: lo que costó (empieza en el precio), fecha, y "From an Account" (marcada) con Account de pesos, Category de Expense y Receipts: queda un Expense normal con el nombre del Wish como nota. Sin Account no se registra nada. Es final; plegado en "Bought" con nombre y lo que pagué.
+- **Let go**: con un porqué opcional; plegado en "Let go · $X not spent", con "Bring back", que lo pone de último en la lista.
+- Tocar un Wish lo edita; Delete solo para errores, con confirmación.
+- **Context**: categoría Wish List, apagada por defecto: los abiertos que elija, en mi prioridad, con precio, nota y enlace, y el total con su % de lo ahorrado.
+
 ## Ronda 62 — Money: Debts (2026-11-14)
 
 | # | Decisión | Estado |
